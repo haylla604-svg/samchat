@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SamChat | Fullscreen Real-time</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --sent-msg: #6366f1;
+            --received-msg: #f3f4f6;
+            --header-bg: #ffffff;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body, html { height: 100%; width: 100%; overflow: hidden; background: #f8fafc; }
+
+        /* --- TELA DE AUTH --- */
+        #auth-overlay {
+            position: fixed; inset: 0; background: var(--bg-gradient);
+            z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        .auth-card {
+            background: white; padding: 40px; border-radius: 28px;
+            width: 100%; max-width: 400px; box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+            text-align: center; animation: slideUp 0.5s ease;
+        }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .auth-card input {
+            width: 100%; padding: 15px; margin-bottom: 15px;
+            border: 2px solid #f1f5f9; border-radius: 12px; outline: none; transition: 0.3s;
+        }
+        .auth-card input:focus { border-color: var(--primary); }
+        .auth-card button {
+            width: 100%; padding: 15px; background: var(--primary);
+            color: white; border: none; border-radius: 12px;
+            font-weight: bold; cursor: pointer; transition: 0.3s;
+        }
+        .auth-card button:hover { opacity: 0.9; transform: translateY(-2px); }
+
+        /* --- ESTRUTURA DO CHAT --- */
+        .chat-container { width: 100vw; height: 100vh; display: none; flex-direction: column; background: #fff; }
+
+        .chat-header {
+            padding: 15px 25px; background: white; display: flex;
+            align-items: center; justify-content: space-between;
+            border-bottom: 1px solid #f1f5f9; box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        .avatar {
+            width: 45px; height: 45px; background: var(--primary);
+            border-radius: 50%; display: flex; align-items: center;
+            justify-content: center; color: white; font-weight: bold; margin-right: 15px;
+        }
+
+        .chat-messages {
+            flex: 1; padding: 30px; overflow-y: auto;
+            background: #f8fafc; display: flex; flex-direction: column; gap: 15px;
+        }
+
+        .message {
+            max-width: 70%; padding: 14px 20px; border-radius: 20px;
+            font-size: 1rem; line-height: 1.5; position: relative;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } }
+
+        .message.sent {
+            align-self: flex-end; background: var(--sent-msg); color: white;
+            border-bottom-right-radius: 4px; box-shadow: 0 4px 15px rgba(99, 102, 241, 0.2);
+        }
+        .message.received {
+            align-self: flex-start; background: white; color: #334155;
+            border-bottom-left-radius: 4px; border: 1px solid #e2e8f0;
+        }
+
+        .chat-input-area {
+            padding: 20px 30px; background: white; display: flex;
+            align-items: center; gap: 15px; border-top: 1px solid #f1f5f9;
+        }
+        #message-input {
+            flex: 1; padding: 15px 25px; border: 2px solid #f1f5f9;
+            border-radius: 30px; outline: none; background: #f8fafc;
+        }
+        .send-btn {
+            background: var(--primary); color: white; border: none;
+            width: 55px; height: 55px; border-radius: 50%; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; font-size: 1.2rem;
+        }
+
+        .logout-btn { background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 1.2rem; }
+    </style>
+</head>
+<body>
+
+<div id="auth-overlay">
+    <div class="auth-card">
+        <h1 style="color: var(--primary); margin-bottom: 5px;">SamChat</h1>
+        <p id="auth-title" style="color: #64748b; margin-bottom: 25px;">Bem-vindo de volta!</p>
+        
+        <input type="email" id="auth-email" placeholder="Seu e-mail">
+        <input type="password" id="auth-password" placeholder="Sua senha">
+        
+        <button id="btn-auth">Entrar</button>
+        
+        <p style="margin-top: 20px; font-size: 0.9rem; color: #94a3b8;">
+            <span id="auth-switch-text">Não tem uma conta?</span> 
+            <a href="#" id="toggle-auth" style="color: var(--primary); font-weight: bold; text-decoration: none;">Cadastre-se</a>
+        </p>
+    </div>
+</div>
+
+<div class="chat-container" id="main-chat">
+    <header class="chat-header">
+        <div style="display: flex; align-items: center;">
+            <div class="avatar">SC</div>
+            <div>
+                <h2 style="font-size: 1rem; color: #1e293b;">SamChat Global</h2>
+                <span style="font-size: 0.8rem; color: #10b981;">● Online</span>
+            </div>
+        </div>
+        <button class="logout-btn" id="btn-logout" title="Sair">
+            <i class="fas fa-sign-out-alt"></i>
+        </button>
+    </header>
+
+    <div class="chat-messages" id="chat-box"></div>
+
+    <div class="chat-input-area">
+        <input type="text" id="message-input" placeholder="Escreva sua mensagem..." autocomplete="off">
+        <button class="send-btn" id="btn-send">
+            <i class="fas fa-paper-plane"></i>
+        </button>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyALvqgNDrwilF7HIO2yXPQ4eZpPLgB1R3Q",
+        authDomain: "chat01-6aa0a.firebaseapp.com",
+        projectId: "chat01-6aa0a",
+        storageBucket: "chat01-6aa0a.firebasestorage.app",
+        messagingSenderId: "481811378252",
+        appId: "1:481811378252:web:2ef7ceefb082a7bac004e9"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+    const messagesCol = collection(db, "messages");
+
+    // Seletores
+    const authOverlay = document.getElementById('auth-overlay');
+    const mainChat = document.getElementById('main-chat');
+    const btnAuth = document.getElementById('btn-auth');
+    const toggleAuth = document.getElementById('toggle-auth');
+    const chatBox = document.getElementById('chat-box');
+    const msgInput = document.getElementById('message-input');
+
+    let isSignUpMode = false;
+
+    // --- LÓGICA DE AUTENTICAÇÃO ---
+
+    toggleAuth.onclick = (e) => {
+        e.preventDefault();
+        isSignUpMode = !isSignUpMode;
+        document.getElementById('auth-title').innerText = isSignUpMode ? "Crie sua conta agora" : "Bem-vindo de volta!";
+        btnAuth.innerText = isSignUpMode ? "Cadastrar" : "Entrar";
+        document.getElementById('auth-switch-text').innerText = isSignUpMode ? "Já tem conta?" : "Não tem uma conta?";
+        toggleAuth.innerText = isSignUpMode ? "Fazer Login" : "Cadastre-se";
+    };
+
+    btnAuth.onclick = async () => {
+        const email = document.getElementById('auth-email').value;
+        const pass = document.getElementById('auth-password').value;
+        try {
+            if (isSignUpMode) await createUserWithEmailAndPassword(auth, email, pass);
+            else await signInWithEmailAndPassword(auth, email, pass);
+        } catch (err) { alert("Erro: " + err.message); }
+    };
+
+    document.getElementById('btn-logout').onclick = () => signOut(auth);
+
+    onAuthStateChanged(auth, (user) => {
+        if (user) {
+            authOverlay.style.display = 'none';
+            mainChat.style.display = 'flex';
+            startChatListener(user.uid);
+        } else {
+            authOverlay.style.display = 'flex';
+            mainChat.style.display = 'none';
+        }
+    });
+
+    // --- LÓGICA DO CHAT ---
+
+    async function sendMessage() {
+        const text = msgInput.value.trim();
+        if (text && auth.currentUser) {
+            await addDoc(messagesCol, {
+                text,
+                senderId: auth.currentUser.uid,
+                timestamp: serverTimestamp()
+            });
+            msgInput.value = "";
+        }
+    }
+
+    function startChatListener(uid) {
+        const q = query(messagesCol, orderBy("timestamp", "asc"));
+        onSnapshot(q, (snap) => {
+            chatBox.innerHTML = "";
+            snap.forEach(doc => {
+                const data = doc.data();
+                const div = document.createElement('div');
+                div.className = `message ${data.senderId === uid ? 'sent' : 'received'}`;
+                div.textContent = data.text;
+                chatBox.appendChild(div);
+            });
+            chatBox.scrollTop = chatBox.scrollHeight;
+        });
+    }
+
+    document.getElementById('btn-send').onclick = sendMessage;
+    msgInput.onkeypress = (e) => { if (e.key === "Enter") sendMessage(); };
+
+</script>
+</body>
+</html>
